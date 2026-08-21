@@ -460,6 +460,74 @@
       border-radius: 999px;
     }
 
+    .category-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.6rem;
+      max-height: 320px;
+      overflow-y: auto;
+      padding-right: 0.25rem;
+    }
+
+    .category-item {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      padding: 0.6rem;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: rgba(255,255,255,0.6);
+    }
+
+    .category-preview {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      border: 1px solid rgba(0,0,0,0.08);
+      flex-shrink: 0;
+    }
+
+    .category-info {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .category-name {
+      font-weight: 600;
+      font-size: 0.9rem;
+      color: var(--text);
+    }
+
+    .category-meta {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+    }
+
+    .category-actions {
+      display: flex;
+      gap: 0.3rem;
+    }
+
+    .color-inputs {
+      display: flex;
+      gap: 0.75rem;
+    }
+
+    .color-inputs input[type="color"] {
+      padding: 0;
+      width: 50px;
+      height: 40px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      background: none;
+    }
+
+    .category-info input[type="text"] {
+      padding: 0.4rem 0.6rem;
+      font-size: 0.9rem;
+    }
+
     .modal-overlay {
       position: fixed;
       inset: 0;
@@ -578,6 +646,7 @@
     </div>
       <div class="controls">
         <button class="btn btn-secondary" onclick="app.renameColumn()">Rename Column</button>
+        <button class="btn btn-secondary" onclick="app.openCategoriesModal()">Edit Categories</button>
         <button class="btn btn-secondary" onclick="app.resetBoard()">Reset All</button>
         <button class="btn btn-primary" onclick="app.openModal()">+ New Box</button>
       </div>
@@ -636,6 +705,34 @@
     </div>
   </div>
 
+  <div class="modal-overlay" id="categories-modal" onclick="app.closeCategoriesModalOnBackdrop(event)">
+    <div class="modal" onclick="event.stopPropagation()">
+      <h2>Edit Categories</h2>
+      <div id="categories-list" class="category-list"></div>
+
+      <div class="form-group" style="margin-top: 1.25rem;">
+        <label for="new-category-title">New Category Name</label>
+        <input type="text" id="new-category-title" placeholder="e.g., Marketing">
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label for="new-category-color">Background Color</label>
+          <input type="color" id="new-category-color" value="#bfdbfe">
+        </div>
+        <div class="form-group">
+          <label for="new-category-text">Text Color</label>
+          <input type="color" id="new-category-text" value="#1e3a8a">
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" onclick="app.closeCategoriesModal()">Close</button>
+        <button type="button" class="btn btn-primary" onclick="app.addCategory()">+ Add Category</button>
+      </div>
+    </div>
+  </div>
+
   <script>
     const COLUMNS = [
       { id: 'todo', title: 'To Do', color: '#93c5fd' },
@@ -670,7 +767,7 @@
       });
     }
 
-    const CATEGORIES = [
+    const DEFAULT_CATEGORIES = [
       { id: 'feature', title: 'Feature', color: '#bfdbfe', text: '#1e3a8a' },
       { id: 'bug', title: 'Bug', color: '#fecaca', text: '#7f1d1d' },
       { id: 'design', title: 'Design', color: '#fbcfe8', text: '#831843' },
@@ -678,6 +775,29 @@
       { id: 'meeting', title: 'Meeting', color: '#99f6e4', text: '#115e59' },
       { id: 'docs', title: 'Documentation', color: '#e2e8f0', text: '#334155' }
     ];
+
+    function getCategories() {
+      try {
+        const saved = localStorage.getItem('kanban-categories');
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        }
+      } catch {}
+      return DEFAULT_CATEGORIES;
+    }
+
+    function saveCategories(categories) {
+      try {
+        localStorage.setItem('kanban-categories', JSON.stringify(categories));
+      } catch {}
+    }
+
+    function clearCategories() {
+      try {
+        localStorage.removeItem('kanban-categories');
+      } catch {}
+    }
 
     const DEFAULT_BOXES = [
       { id: 'b1', title: 'Design homepage mockups', desc: 'Create 3 versions for review.', column: 'todo', category: 'design', size: 'medium', x: 10, y: 10 },
@@ -782,16 +902,18 @@
       }
 
       resetBoard() {
-        if (confirm('Reset all boxes and columns to the same default size?')) {
+        if (confirm('Reset all boxes, columns, and categories to defaults?')) {
           this.boxes = JSON.parse(JSON.stringify(DEFAULT_BOXES));
           this.columnOrder = COLUMNS.map(c => c.id);
           this.columnSizes = {};
           this.columnPositions = {};
           clearColumnTitles();
+          clearCategories();
           localStorage.removeItem('kanban-boxes');
           localStorage.removeItem('kanban-column-order');
           localStorage.removeItem('kanban-column-sizes');
           localStorage.removeItem('kanban-column-positions');
+          localStorage.removeItem('kanban-categories');
           this.saveBoxes();
           this.saveColumnOrder();
           this.saveColumnSizes();
@@ -805,7 +927,7 @@
         document.getElementById('box-column').innerHTML = this.columnOrder.map(id => {
           return `<option value="${id}">${getColumnTitle(id)}</option>`;
         }).join('');
-        document.getElementById('box-category').innerHTML = CATEGORIES.map(c => `<option value="${c.id}">${c.title}</option>`).join('');
+        document.getElementById('box-category').innerHTML = getCategories().map(c => `<option value="${c.id}">${c.title}</option>`).join('');
       }
 
       renderColumns() {
@@ -902,7 +1024,7 @@
       }
 
       renderCard(box) {
-        const category = CATEGORIES.find(c => c.id === box.category) || CATEGORIES[0];
+        const category = getCategories().find(c => c.id === box.category) || { title: 'Other', color: '#e2e8f0', text: '#334155' };
         const sizeStyle = box.width && box.height ? `width:${box.width}px;height:${box.height}px;` : '';
         const posStyle = `left:${box.x || 0}px;top:${box.y || 0}px;`;
         const sizeLabel = box.width && box.height ? `${box.width}×${box.height}` : (box.size || 'medium');
@@ -1220,7 +1342,7 @@
         } else {
           document.getElementById('box-form').reset();
           document.getElementById('box-column').value = 'todo';
-          document.getElementById('box-category').value = 'feature';
+          document.getElementById('box-category').value = getCategories()[0].id;
           document.getElementById('box-size').value = 'medium';
         }
 
@@ -1255,6 +1377,93 @@
         this.renderColumns();
         this.renderBoard();
         this.populateSelects();
+      }
+
+      openCategoriesModal() {
+        this.renderCategoriesModal();
+        document.getElementById('categories-modal').classList.add('active');
+      }
+
+      closeCategoriesModal() {
+        document.getElementById('categories-modal').classList.remove('active');
+      }
+
+      closeCategoriesModalOnBackdrop(e) {
+        if (e.target === document.getElementById('categories-modal')) this.closeCategoriesModal();
+      }
+
+      renderCategoriesModal() {
+        const list = document.getElementById('categories-list');
+        const categories = getCategories();
+        if (categories.length === 0) {
+          list.innerHTML = '<div class="empty-state" style="position:static;inset:auto;border:none;background:transparent;">No categories yet.</div>';
+          return;
+        }
+        list.innerHTML = categories.map(c => `
+          <div class="category-item" data-cat-id="${c.id}">
+            <div class="category-info">
+              <input type="text" id="cat-title-${c.id}" value="${this.escapeHtml(c.title)}" onchange="app.saveCategory('${c.id}')">
+              <div class="color-inputs" style="margin-top:0.4rem;">
+                <input type="color" id="cat-color-${c.id}" value="${c.color}" title="Background color" onchange="app.saveCategory('${c.id}')">
+                <input type="color" id="cat-text-${c.id}" value="${c.text}" title="Text color" onchange="app.saveCategory('${c.id}')">
+              </div>
+            </div>
+            <div class="category-actions">
+              <button class="icon-btn delete" title="Delete category" onclick="app.deleteCategory('${c.id}')">&times;</button>
+            </div>
+          </div>
+        `).join('');
+      }
+
+      addCategory() {
+        const titleInput = document.getElementById('new-category-title');
+        const colorInput = document.getElementById('new-category-color');
+        const textInput = document.getElementById('new-category-text');
+        const title = titleInput.value.trim();
+        if (!title) {
+          alert('Category name cannot be empty.');
+          return;
+        }
+        const categories = getCategories();
+        const id = 'cat-' + Date.now();
+        categories.push({ id, title, color: colorInput.value, text: textInput.value });
+        saveCategories(categories);
+        titleInput.value = '';
+        this.renderCategoriesModal();
+        this.populateSelects();
+        this.renderBoard();
+      }
+
+      saveCategory(id) {
+        const title = document.getElementById(`cat-title-${id}`).value.trim();
+        if (!title) {
+          alert('Category name cannot be empty.');
+          this.renderCategoriesModal();
+          return;
+        }
+        const categories = getCategories();
+        const cat = categories.find(c => c.id === id);
+        if (!cat) return;
+        cat.title = title;
+        cat.color = document.getElementById(`cat-color-${id}`).value;
+        cat.text = document.getElementById(`cat-text-${id}`).value;
+        saveCategories(categories);
+        this.populateSelects();
+        this.renderBoard();
+      }
+
+      deleteCategory(id) {
+        const categories = getCategories();
+        if (categories.length <= 1) {
+          alert('You must keep at least one category.');
+          return;
+        }
+        if (!confirm('Delete this category? Boxes using it will show as "Other".')) return;
+        const updated = categories.filter(c => c.id !== id);
+        saveCategories(updated);
+        this.renderCategoriesModal();
+        this.populateSelects();
+        this.renderBoard();
       }
 
       getNextPosition(columnId) {
@@ -1333,7 +1542,10 @@
     const app = new KanbanApp();
 
     document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') app.closeModal();
+      if (e.key === 'Escape') {
+        app.closeModal();
+        app.closeCategoriesModal();
+      }
     });
   </script>
 </body>
