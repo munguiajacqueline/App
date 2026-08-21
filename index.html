@@ -1,0 +1,1340 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>HR Projects Board</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #ccfbf1;
+      --surface: #ffffff;
+      --column-bg: #f0fdfa;
+      --text: #334155;
+      --text-muted: #64748b;
+      --border: #99f6e4;
+      --grid-dot: #99f6e4;
+      --shadow: 0 4px 6px -1px rgba(0,0,0,0.05), 0 2px 4px -2px rgba(0,0,0,0.05);
+      --shadow-lg: 0 10px 15px -3px rgba(0,0,0,0.06), 0 4px 6px -4px rgba(0,0,0,0.06);
+      --radius: 16px;
+      --radius-sm: 12px;
+      
+      --todo: #93c5fd;
+      --doing: #fcd34d;
+      --done: #86efac;
+      --blocked: #fca5a5;
+      --planning: #c4b5fd;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      height: 100%;
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    header {
+      background: rgba(255,255,255,0.8);
+      border-bottom: 1px solid var(--border);
+      padding: 1rem 1.5rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      backdrop-filter: blur(8px);
+      box-shadow: var(--shadow);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .brand h1 {
+      font-size: 1.5rem;
+      font-weight: 700;
+      letter-spacing: -0.025em;
+      color: var(--text);
+    }
+
+    .brand-icon {
+      width: 36px;
+      height: 36px;
+      background: linear-gradient(135deg, var(--todo), var(--planning));
+      border-radius: 10px;
+      display: grid;
+      place-items: center;
+      color: white;
+      font-weight: 700;
+      box-shadow: var(--shadow);
+    }
+
+    .controls {
+      display: flex;
+      gap: 0.75rem;
+      align-items: center;
+    }
+
+    button {
+      font-family: inherit;
+      border: none;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.6rem 1rem;
+      border-radius: var(--radius-sm);
+      font-weight: 600;
+      font-size: 0.9rem;
+    }
+
+    .btn-primary {
+      background: var(--text);
+      color: white;
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-1px);
+      box-shadow: var(--shadow);
+      opacity: 0.9;
+    }
+
+    .btn-secondary {
+      background: rgba(255,255,255,0.7);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    .btn-secondary:hover {
+      background: var(--border);
+    }
+
+    main {
+      flex: 1;
+      overflow: auto;
+      padding: 1.5rem;
+      background: var(--bg);
+    }
+
+    .board-wrapper {
+      position: relative;
+      min-width: 100%;
+      min-height: 100%;
+    }
+
+    .board {
+      min-width: 3000px;
+      min-height: 2000px;
+      width: 3000px;
+      height: 2000px;
+      position: relative;
+      background-image: radial-gradient(var(--grid-dot) 1px, transparent 1px);
+      background-size: 20px 20px;
+    }
+
+    .col-splitter {
+      display: none;
+    }
+
+    .column {
+      width: 320px;
+      min-width: 220px;
+      background: var(--column-bg);
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      box-shadow: var(--shadow);
+      transition: box-shadow 0.2s ease, border-color 0.2s ease, transform 0.15s ease, opacity 0.15s ease;
+      position: absolute;
+    }
+
+    .column-resize-handle {
+      position: absolute;
+      bottom: 0;
+      right: 0;
+      width: 24px;
+      height: 24px;
+      cursor: se-resize;
+      display: flex;
+      align-items: flex-end;
+      justify-content: flex-end;
+      padding: 0 5px 5px 0;
+      opacity: 0;
+      transition: opacity 0.15s ease;
+      z-index: 20;
+    }
+
+    .column:hover .column-resize-handle,
+    .column.resizing-col .column-resize-handle {
+      opacity: 1;
+    }
+
+    .column-resize-handle::after {
+      content: '';
+      width: 11px;
+      height: 11px;
+      background: linear-gradient(135deg, transparent 50%, var(--text-muted) 50%);
+      border-radius: 0 0 6px 0;
+    }
+
+    .column-resize-handle:hover::after {
+      background: linear-gradient(135deg, transparent 50%, var(--text) 50%);
+    }
+
+    .column.dragging-col {
+      opacity: 0.6;
+      transform: rotate(1deg) scale(0.98);
+      box-shadow: var(--shadow-lg);
+      z-index: 90;
+    }
+
+    .drop-indicator {
+      width: 6px;
+      background: var(--todo);
+      border-radius: 999px;
+      align-self: stretch;
+      margin: 0 6px;
+      opacity: 0;
+      transition: opacity 0.15s ease;
+    }
+
+    .drop-indicator.active {
+      opacity: 1;
+    }
+
+    .column.highlight {
+      box-shadow: 0 0 0 3px rgba(147,197,253,0.5), var(--shadow);
+      border-color: #bfdbfe;
+    }
+
+    .column-header {
+      padding: 1rem;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      background: rgba(248,250,252,0.95);
+      border-radius: var(--radius) var(--radius) 0 0;
+      z-index: 10;
+      backdrop-filter: blur(4px);
+      cursor: grab;
+      user-select: none;
+    }
+
+    .column.dragging-col .column-header {
+      cursor: grabbing;
+    }
+
+    .column-title {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      font-weight: 700;
+      font-size: 0.95rem;
+      color: var(--text);
+    }
+
+    .column-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+    }
+
+    .column-count {
+      background: rgba(255,255,255,0.7);
+      color: var(--text-muted);
+      font-size: 0.75rem;
+      font-weight: 700;
+      padding: 0.2rem 0.6rem;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+    }
+
+    .column-body {
+      padding: 0.75rem;
+      position: relative;
+      min-height: 160px;
+      background-image: radial-gradient(var(--grid-dot) 1px, transparent 1px);
+      background-size: 20px 20px;
+      border-radius: 0 0 var(--radius) var(--radius);
+      flex: 1;
+      overflow: hidden;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 1rem;
+      cursor: grab;
+      position: absolute;
+      transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+      display: flex;
+      flex-direction: column;
+      gap: 0.6rem;
+      overflow: hidden;
+      min-width: 140px;
+      min-height: 80px;
+      box-shadow: var(--shadow);
+      user-select: none;
+    }
+
+    .card:hover {
+      border-color: #cbd5e1;
+      box-shadow: var(--shadow-lg);
+    }
+
+    .card.dragging {
+      opacity: 0.85;
+      transform: rotate(2deg) scale(1.02);
+      box-shadow: var(--shadow-lg);
+      cursor: grabbing;
+      z-index: 100;
+    }
+
+    .card.resizing {
+      cursor: se-resize;
+      z-index: 100;
+    }
+
+    .resize-handle {
+      position: absolute;
+      bottom: 0;
+      right: 0;
+      width: 22px;
+      height: 22px;
+      cursor: se-resize;
+      display: flex;
+      align-items: flex-end;
+      justify-content: flex-end;
+      padding: 0 4px 4px 0;
+      opacity: 0;
+      transition: opacity 0.15s ease;
+      z-index: 5;
+    }
+
+    .card:hover .resize-handle,
+    .card.resizing .resize-handle {
+      opacity: 1;
+    }
+
+    .resize-handle::after {
+      content: '';
+      width: 10px;
+      height: 10px;
+      background: linear-gradient(135deg, transparent 50%, var(--text-muted) 50%);
+      border-radius: 0 0 4px 0;
+    }
+
+    .resize-handle:hover::after {
+      background: linear-gradient(135deg, transparent 50%, var(--text) 50%);
+    }
+
+    .card.size-small {
+      width: 130px;
+      height: 90px;
+    }
+
+    .card.size-medium {
+      width: 250px;
+      height: 140px;
+    }
+
+    .card.size-large {
+      width: 250px;
+      height: 200px;
+    }
+
+    .card.size-wide {
+      width: 250px;
+      height: 110px;
+    }
+
+    .card.size-tall {
+      width: 130px;
+      height: 250px;
+    }
+
+    .card.size-custom {
+      flex: 0 0 auto;
+    }
+
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 0.5rem;
+    }
+
+    .card-title {
+      font-weight: 600;
+      font-size: 0.95rem;
+      line-height: 1.3;
+      word-break: break-word;
+      color: var(--text);
+    }
+
+    .card-actions {
+      display: flex;
+      gap: 0.3rem;
+      opacity: 0;
+      transition: opacity 0.15s ease;
+    }
+
+    .card:hover .card-actions {
+      opacity: 1;
+    }
+
+    .icon-btn {
+      width: 26px;
+      height: 26px;
+      border-radius: 6px;
+      display: grid;
+      place-items: center;
+      background: transparent;
+      color: var(--text-muted);
+    }
+
+    .icon-btn:hover {
+      background: var(--bg);
+      color: var(--text);
+    }
+
+    .icon-btn.delete:hover {
+      background: #fee2e2;
+      color: #dc2626;
+    }
+
+    .card-desc {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      line-height: 1.4;
+      word-break: break-word;
+      flex: 1;
+    }
+
+    .card-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: auto;
+    }
+
+    .card-category {
+      font-size: 0.7rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      padding: 0.25rem 0.55rem;
+      border-radius: 999px;
+    }
+
+    .card-size-badge {
+      font-size: 0.7rem;
+      color: var(--text-muted);
+      background: var(--bg);
+      padding: 0.2rem 0.45rem;
+      border-radius: 999px;
+    }
+
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(51,65,85,0.35);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      backdrop-filter: blur(4px);
+    }
+
+    .modal-overlay.active {
+      display: flex;
+    }
+
+    .modal {
+      background: var(--surface);
+      border-radius: var(--radius);
+      width: 100%;
+      max-width: 460px;
+      padding: 1.5rem;
+      box-shadow: var(--shadow-lg);
+      animation: modalIn 0.2s ease;
+    }
+
+    @keyframes modalIn {
+      from { opacity: 0; transform: translateY(10px) scale(0.98); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    .modal h2 {
+      font-size: 1.2rem;
+      margin-bottom: 1.25rem;
+      color: var(--text);
+    }
+
+    .form-group {
+      margin-bottom: 1rem;
+    }
+
+    label {
+      display: block;
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-bottom: 0.4rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    input, textarea, select {
+      width: 100%;
+      padding: 0.65rem 0.85rem;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      font-family: inherit;
+      font-size: 0.95rem;
+      background: var(--surface);
+      color: var(--text);
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    input:focus, textarea:focus, select:focus {
+      outline: none;
+      border-color: var(--todo);
+      box-shadow: 0 0 0 3px rgba(147,197,253,0.25);
+    }
+
+    textarea {
+      min-height: 90px;
+      resize: vertical;
+    }
+
+    .form-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1rem;
+    }
+
+    .modal-footer {
+      display: flex;
+      justify-content: flex-end;
+      gap: 0.75rem;
+      margin-top: 1.25rem;
+    }
+
+    .empty-state {
+      position: absolute;
+      inset: 0.75rem;
+      text-align: center;
+      padding: 2rem 1rem;
+      color: var(--text-muted);
+      font-size: 0.85rem;
+      border: 2px dashed var(--border);
+      border-radius: var(--radius-sm);
+      pointer-events: none;
+      background: rgba(255,255,255,0.4);
+    }
+
+    @media (max-width: 768px) {
+      header {
+        flex-wrap: wrap;
+      }
+      .column {
+        width: 280px;
+        min-width: 280px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="brand-icon">HR</div>
+      <h1>HR Projects</h1>
+    </div>
+      <div class="controls">
+        <button class="btn btn-secondary" onclick="app.renameColumn()">Rename Column</button>
+        <button class="btn btn-secondary" onclick="app.resetBoard()">Reset All</button>
+        <button class="btn btn-primary" onclick="app.openModal()">+ New Box</button>
+      </div>
+  </header>
+
+  <main>
+    <div class="board-wrapper">
+      <div class="board" id="board"></div>
+    </div>
+  </main>
+
+  <div class="modal-overlay" id="modal" onclick="app.closeModalOnBackdrop(event)">
+    <div class="modal" onclick="event.stopPropagation()">
+      <h2 id="modal-title">Create Box</h2>
+      <form id="box-form" onsubmit="app.saveBox(event)">
+        <input type="hidden" id="box-id">
+        
+        <div class="form-group">
+          <label for="box-title">Title</label>
+          <input type="text" id="box-title" placeholder="What needs to be done?" required>
+        </div>
+
+        <div class="form-group">
+          <label for="box-desc">Description</label>
+          <textarea id="box-desc" placeholder="Add details..."></textarea>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="box-column">Column</label>
+            <select id="box-column"></select>
+          </div>
+          <div class="form-group">
+            <label for="box-category">Category</label>
+            <select id="box-category"></select>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="box-size">Box Size</label>
+          <select id="box-size">
+            <option value="small">Small</option>
+            <option value="medium" selected>Medium</option>
+            <option value="large">Large</option>
+            <option value="wide">Wide</option>
+            <option value="tall">Tall</option>
+            <option value="custom">Custom (drag to resize)</option>
+          </select>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" onclick="app.closeModal()">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Box</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    const COLUMNS = [
+      { id: 'todo', title: 'To Do', color: '#93c5fd' },
+      { id: 'doing', title: 'Doing', color: '#fcd34d' },
+      { id: 'done', title: 'Done', color: '#86efac' },
+      { id: 'blocked', title: 'Blocked', color: '#fca5a5' },
+      { id: 'planning', title: 'Planning', color: '#c4b5fd' }
+    ];
+
+    function getColumnTitle(id) {
+      const col = COLUMNS.find(c => c.id === id);
+      if (!col) return id;
+      try {
+        const custom = localStorage.getItem('kanban-column-title-' + id);
+        return custom || col.title;
+      } catch {
+        return col.title;
+      }
+    }
+
+    function setColumnTitle(id, title) {
+      try {
+        localStorage.setItem('kanban-column-title-' + id, title);
+      } catch {}
+    }
+
+    function clearColumnTitles() {
+      COLUMNS.forEach(c => {
+        try {
+          localStorage.removeItem('kanban-column-title-' + c.id);
+        } catch {}
+      });
+    }
+
+    const CATEGORIES = [
+      { id: 'feature', title: 'Feature', color: '#bfdbfe', text: '#1e3a8a' },
+      { id: 'bug', title: 'Bug', color: '#fecaca', text: '#7f1d1d' },
+      { id: 'design', title: 'Design', color: '#fbcfe8', text: '#831843' },
+      { id: 'research', title: 'Research', color: '#ddd6fe', text: '#4c1d95' },
+      { id: 'meeting', title: 'Meeting', color: '#99f6e4', text: '#115e59' },
+      { id: 'docs', title: 'Documentation', color: '#e2e8f0', text: '#334155' }
+    ];
+
+    const DEFAULT_BOXES = [
+      { id: 'b1', title: 'Design homepage mockups', desc: 'Create 3 versions for review.', column: 'todo', category: 'design', size: 'medium', x: 10, y: 10 },
+      { id: 'b2', title: 'Fix login bug', desc: 'Users reporting timeout on slow networks.', column: 'doing', category: 'bug', size: 'medium', x: 10, y: 10 },
+      { id: 'b3', title: 'Team standup', desc: 'Daily sync at 10am.', column: 'planning', category: 'meeting', size: 'medium', x: 10, y: 10 },
+      { id: 'b4', title: 'API documentation', desc: 'Document all new endpoints.', column: 'done', category: 'docs', size: 'medium', x: 10, y: 10 },
+      { id: 'b5', title: 'User research', desc: 'Interview 5 target users.', column: 'blocked', category: 'research', size: 'medium', x: 10, y: 10 }
+    ];
+
+    class KanbanApp {
+      constructor() {
+        this.boxes = this.loadBoxes();
+        this.columnOrder = this.loadColumnOrder();
+        this.columnSizes = this.loadColumnSizes();
+        this.columnPositions = this.loadColumnPositions();
+        this.isResizing = false;
+        this.isMoving = false;
+        this.isMovingColumn = false;
+        this.isResizingColumn = false;
+        this.board = document.getElementById('board');
+        this.modal = document.getElementById('modal');
+        this.init();
+      }
+
+      init() {
+        this.migrateLegacyBoxes();
+        this.renderColumns();
+        this.populateSelects();
+        this.renderBoard();
+      }
+
+      loadBoxes() {
+        try {
+          const saved = localStorage.getItem('kanban-boxes');
+          return saved ? JSON.parse(saved) : DEFAULT_BOXES;
+        } catch {
+          return DEFAULT_BOXES;
+        }
+      }
+
+      saveBoxes() {
+        localStorage.setItem('kanban-boxes', JSON.stringify(this.boxes));
+      }
+
+      loadColumnOrder() {
+        try {
+          const saved = localStorage.getItem('kanban-column-order');
+          if (saved) {
+            const order = JSON.parse(saved);
+            if (Array.isArray(order) && order.length === COLUMNS.length && COLUMNS.every(c => order.includes(c.id))) {
+              return order;
+            }
+          }
+        } catch {}
+        return COLUMNS.map(c => c.id);
+      }
+
+      saveColumnOrder() {
+        localStorage.setItem('kanban-column-order', JSON.stringify(this.columnOrder));
+      }
+
+      loadColumnSizes() {
+        try {
+          const saved = localStorage.getItem('kanban-column-sizes');
+          if (saved) {
+            const sizes = JSON.parse(saved);
+            if (sizes && typeof sizes === 'object') return sizes;
+          }
+        } catch {}
+        return {};
+      }
+
+      saveColumnSizes() {
+        localStorage.setItem('kanban-column-sizes', JSON.stringify(this.columnSizes));
+      }
+
+      loadColumnPositions() {
+        try {
+          const saved = localStorage.getItem('kanban-column-positions');
+          if (saved) {
+            const positions = JSON.parse(saved);
+            if (positions && typeof positions === 'object') return positions;
+          }
+        } catch {}
+        return {};
+      }
+
+      saveColumnPositions() {
+        localStorage.setItem('kanban-column-positions', JSON.stringify(this.columnPositions));
+      }
+
+      migrateLegacyBoxes() {
+        let changed = false;
+        this.boxes.forEach((box, index) => {
+          if (typeof box.x !== 'number' || typeof box.y !== 'number') {
+            box.x = 10 + (index % 2) * 160;
+            box.y = 10 + Math.floor(index / 2) * 100;
+            changed = true;
+          }
+        });
+        if (changed) this.saveBoxes();
+      }
+
+      resetBoard() {
+        if (confirm('Reset all boxes and columns to the same default size?')) {
+          this.boxes = JSON.parse(JSON.stringify(DEFAULT_BOXES));
+          this.columnOrder = COLUMNS.map(c => c.id);
+          this.columnSizes = {};
+          this.columnPositions = {};
+          clearColumnTitles();
+          localStorage.removeItem('kanban-boxes');
+          localStorage.removeItem('kanban-column-order');
+          localStorage.removeItem('kanban-column-sizes');
+          localStorage.removeItem('kanban-column-positions');
+          this.saveBoxes();
+          this.saveColumnOrder();
+          this.saveColumnSizes();
+          this.saveColumnPositions();
+          this.renderColumns();
+          this.renderBoard();
+        }
+      }
+
+      populateSelects() {
+        document.getElementById('box-column').innerHTML = this.columnOrder.map(id => {
+          return `<option value="${id}">${getColumnTitle(id)}</option>`;
+        }).join('');
+        document.getElementById('box-category').innerHTML = CATEGORIES.map(c => `<option value="${c.id}">${c.title}</option>`).join('');
+      }
+
+      renderColumns() {
+        this.board.innerHTML = this.columnOrder.map((colId, index) => {
+          const col = COLUMNS.find(c => c.id === colId);
+          const title = getColumnTitle(colId);
+          const size = this.columnSizes[colId] || {};
+          const pos = this.columnPositions[colId] || {};
+          const defaultX = index * 340 + 20;
+          const defaultY = 20;
+          const sizeStyle = [];
+          if (size.width) sizeStyle.push(`width:${size.width}px`);
+          if (size.height) sizeStyle.push(`height:${size.height}px`);
+          const posStyle = `left:${pos.x ?? defaultX}px;top:${pos.y ?? defaultY}px;`;
+          return `
+          <div class="column" data-column="${col.id}" style="${posStyle}${sizeStyle.join(';')}">
+            <div class="column-header" onmousedown="app.startColumnMove(event, '${col.id}')">
+              <div class="column-title">
+                <span class="column-dot" style="background:${col.color}"></span>
+                ${title}
+              </div>
+              <span class="column-count" id="count-${col.id}">0</span>
+            </div>
+            <div class="column-body" id="col-${col.id}"></div>
+            <div class="column-resize-handle" title="Drag to resize column" onmousedown="app.startColumnResize(event, '${col.id}')"></div>
+          </div>
+        `;
+        }).join('');
+      }
+
+      renderBoard() {
+        this.columnOrder.forEach(colId => {
+          const colBody = document.getElementById(`col-${colId}`);
+          const colBoxes = this.boxes.filter(b => b.column === colId);
+          document.getElementById(`count-${colId}`).textContent = colBoxes.length;
+
+          if (colBoxes.length === 0) {
+            colBody.innerHTML = `<div class="empty-state">Drag boxes here or create a new one</div>`;
+            this.updateColumnHeight(colId);
+            return;
+          }
+
+          colBody.innerHTML = colBoxes.map(box => this.renderCard(box)).join('');
+          this.updateColumnHeight(colId);
+        });
+      }
+
+      updateColumnHeight(colId) {
+        const column = document.querySelector(`.column[data-column="${colId}"]`);
+        const colBody = document.getElementById(`col-${colId}`);
+        const hasManualHeight = this.columnSizes[colId] && this.columnSizes[colId].height;
+
+        if (hasManualHeight) {
+          colBody.style.height = '';
+          colBody.style.minHeight = '160px';
+          return;
+        }
+
+        const boxes = this.boxes.filter(b => b.column === colId);
+        if (boxes.length === 0) {
+          colBody.style.height = '420px';
+          colBody.style.minHeight = '';
+          return;
+        }
+
+        let maxBottom = 420;
+        boxes.forEach(box => {
+          const card = document.querySelector(`.card[data-id="${box.id}"]`);
+          if (!card) return;
+          const h = card.offsetHeight;
+          const bottom = (box.y || 0) + h + 24;
+          if (bottom > maxBottom) maxBottom = bottom;
+        });
+
+        colBody.style.height = `${maxBottom}px`;
+        colBody.style.minHeight = '';
+      }
+
+      scaleColumnBoxes(colId, widthScale, heightScale) {
+        const boxes = this.boxes.filter(b => b.column === colId);
+        boxes.forEach(box => {
+          const card = document.querySelector(`.card[data-id="${box.id}"]`);
+          if (!card) return;
+
+          const currentWidth = card.offsetWidth;
+          const currentHeight = card.offsetHeight;
+
+          box.width = Math.max(80, Math.round(currentWidth * widthScale));
+          box.height = Math.max(60, Math.round(currentHeight * heightScale));
+          box.x = Math.round((box.x || 0) * widthScale);
+          box.y = Math.round((box.y || 0) * heightScale);
+          box.size = 'custom';
+        });
+      }
+
+      renderCard(box) {
+        const category = CATEGORIES.find(c => c.id === box.category) || CATEGORIES[0];
+        const sizeStyle = box.width && box.height ? `width:${box.width}px;height:${box.height}px;` : '';
+        const posStyle = `left:${box.x || 0}px;top:${box.y || 0}px;`;
+        const sizeLabel = box.width && box.height ? `${box.width}×${box.height}` : (box.size || 'medium');
+        return `
+          <div class="card size-${box.size || 'medium'}" style="${posStyle}${sizeStyle}" data-id="${box.id}" onmousedown="app.startMove(event, '${box.id}')">
+            <div class="card-header">
+              <div class="card-title">${this.escapeHtml(box.title)}</div>
+              <div class="card-actions">
+                <button class="icon-btn" title="Edit" onclick="app.openModal('${box.id}')">&#9998;</button>
+                <button class="icon-btn delete" title="Delete" onclick="app.deleteBox('${box.id}')">&times;</button>
+              </div>
+            </div>
+            <div class="card-desc">${this.escapeHtml(box.desc || '')}</div>
+            <div class="card-footer">
+              <span class="card-category" style="background:${category.color};color:${category.text}">${category.title}</span>
+              <span class="card-size-badge">${sizeLabel}</span>
+            </div>
+            <div class="resize-handle" title="Drag to resize" onmousedown="app.startResize(event, '${box.id}')"></div>
+          </div>
+        `;
+      }
+
+      escapeHtml(text) {
+        const div = document.createElement('div');
+        div.textContent = text;
+        return div.innerHTML;
+      }
+
+      findColumnAt(x, y) {
+        const columns = document.querySelectorAll('.column');
+        let bestCol = null;
+        let bestArea = Infinity;
+        columns.forEach(col => {
+          const rect = col.getBoundingClientRect();
+          if (x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom) {
+            const area = rect.width * rect.height;
+            if (area < bestArea) {
+              bestArea = area;
+              bestCol = col.dataset.column;
+            }
+          }
+        });
+        if (bestCol) return bestCol;
+
+        let closestCol = null;
+        let closestDist = Infinity;
+        columns.forEach(col => {
+          const rect = col.getBoundingClientRect();
+          const centerX = rect.left + rect.width / 2;
+          const centerY = rect.top + rect.height / 2;
+          const dist = Math.hypot(x - centerX, y - centerY);
+          if (dist < closestDist) {
+            closestDist = dist;
+            closestCol = col.dataset.column;
+          }
+        });
+        return closestCol;
+      }
+
+      startMove(e, boxId) {
+        if (this.isResizing || this.isMoving || this.isMovingColumn || this.isResizingColumn) return;
+        if (e.target.closest('.resize-handle') || e.target.closest('.card-actions') || e.target.closest('.icon-btn')) return;
+
+        e.preventDefault();
+        e.stopPropagation();
+        this.isMoving = true;
+
+        const box = this.boxes.find(b => b.id === boxId);
+        const card = document.querySelector(`.card[data-id="${boxId}"]`);
+        const startBody = card.closest('.column-body');
+        const startRect = startBody.getBoundingClientRect();
+        const offsetX = e.clientX - startRect.left - (box.x || 0);
+        const offsetY = e.clientY - startRect.top - (box.y || 0);
+
+        card.classList.add('dragging');
+
+        const doMove = (ev) => {
+          const targetColId = this.findColumnAt(ev.clientX, ev.clientY) || box.column;
+          const targetBody = document.getElementById(`col-${targetColId}`);
+
+          if (targetBody !== card.parentElement) {
+            targetBody.appendChild(card);
+            box.column = targetColId;
+            this.updateCounts();
+          }
+
+          const targetRect = targetBody.getBoundingClientRect();
+          const newX = ev.clientX - targetRect.left - offsetX;
+          const newY = ev.clientY - targetRect.top - offsetY;
+
+          box.x = Math.max(0, Math.round(newX));
+          box.y = Math.max(0, Math.round(newY));
+
+          card.style.left = `${box.x}px`;
+          card.style.top = `${box.y}px`;
+
+          document.querySelectorAll('.column').forEach(c => c.classList.remove('highlight'));
+          targetBody.closest('.column').classList.add('highlight');
+
+          this.updateColumnHeight(targetColId);
+          this.updateColumnHeight(startBody.id.replace('col-', ''));
+        };
+
+        const stopMove = () => {
+          document.removeEventListener('mousemove', doMove);
+          document.removeEventListener('mouseup', stopMove);
+          card.classList.remove('dragging');
+          document.querySelectorAll('.column').forEach(c => c.classList.remove('highlight'));
+          this.isMoving = false;
+          this.saveBoxes();
+          this.renderBoard();
+        };
+
+        document.addEventListener('mousemove', doMove);
+        document.addEventListener('mouseup', stopMove);
+      }
+
+      startResize(e, boxId) {
+        e.stopPropagation();
+        e.preventDefault();
+        this.isResizing = true;
+
+        const card = document.querySelector(`.card[data-id="${boxId}"]`);
+        if (!card) return;
+
+        const box = this.boxes.find(b => b.id === boxId);
+        const rect = card.getBoundingClientRect();
+        const startX = e.clientX;
+        const startY = e.clientY;
+        const startWidth = rect.width;
+        const startHeight = rect.height;
+        const minWidth = 140;
+        const minHeight = 80;
+
+        card.classList.add('resizing');
+
+        const doResize = (ev) => {
+          const newWidth = Math.max(minWidth, startWidth + (ev.clientX - startX));
+          const newHeight = Math.max(minHeight, startHeight + (ev.clientY - startY));
+
+          card.style.width = `${newWidth}px`;
+          card.style.height = `${newHeight}px`;
+
+          const badge = card.querySelector('.card-size-badge');
+          if (badge) badge.textContent = `${Math.round(newWidth)}×${Math.round(newHeight)}`;
+
+          this.updateColumnHeight(box.column);
+        };
+
+        const stopResize = () => {
+          document.removeEventListener('mousemove', doResize);
+          document.removeEventListener('mouseup', stopResize);
+          card.classList.remove('resizing');
+
+          const finalRect = card.getBoundingClientRect();
+          box.width = Math.round(finalRect.width);
+          box.height = Math.round(finalRect.height);
+          box.size = 'custom';
+
+          this.saveBoxes();
+          this.isResizing = false;
+        };
+
+        document.addEventListener('mousemove', doResize);
+        document.addEventListener('mouseup', stopResize);
+      }
+
+      startColumnMove(e, colId) {
+        if (this.isMovingColumn || this.isMoving || this.isResizing || this.isResizingColumn) return;
+        e.preventDefault();
+        e.stopPropagation();
+        this.isMovingColumn = true;
+
+        const column = document.querySelector(`.column[data-column="${colId}"]`);
+        const boardRect = this.board.getBoundingClientRect();
+        const pos = this.columnPositions[colId] || {};
+        const offsetX = e.clientX - boardRect.left - (pos.x ?? 0);
+        const offsetY = e.clientY - boardRect.top - (pos.y ?? 0);
+
+        column.classList.add('dragging-col');
+
+        const doMove = (ev) => {
+          const newX = ev.clientX - boardRect.left - offsetX;
+          const newY = ev.clientY - boardRect.top - offsetY;
+
+          this.columnPositions[colId] = {
+            x: Math.max(0, Math.round(newX)),
+            y: Math.max(0, Math.round(newY))
+          };
+
+          column.style.left = `${this.columnPositions[colId].x}px`;
+          column.style.top = `${this.columnPositions[colId].y}px`;
+        };
+
+        const stopMove = () => {
+          document.removeEventListener('mousemove', doMove);
+          document.removeEventListener('mouseup', stopMove);
+          column.classList.remove('dragging-col');
+          this.isMovingColumn = false;
+          this.saveColumnPositions();
+        };
+
+        document.addEventListener('mousemove', doMove);
+        document.addEventListener('mouseup', stopMove);
+      }
+
+      startColumnResize(e, colId) {
+        if (this.isResizing || this.isMoving || this.isMovingColumn || this.isResizingColumn) return;
+        e.stopPropagation();
+        e.preventDefault();
+        this.isResizingColumn = true;
+
+        const column = document.querySelector(`.column[data-column="${colId}"]`);
+        const colBody = document.getElementById(`col-${colId}`);
+        const rect = column.getBoundingClientRect();
+        const startX = e.clientX;
+        const startY = e.clientY;
+        const startWidth = rect.width;
+        const startHeight = rect.height;
+        const minWidth = 220;
+        const minHeight = 200;
+
+        const boxes = this.boxes.filter(b => b.column === colId);
+        const baseMap = {};
+        boxes.forEach(box => {
+          const card = document.querySelector(`.card[data-id="${box.id}"]`);
+          if (!card) return;
+          baseMap[box.id] = {
+            width: card.offsetWidth,
+            height: card.offsetHeight,
+            x: box.x || 0,
+            y: box.y || 0
+          };
+        });
+
+        column.classList.add('resizing-col');
+
+        const doResize = (ev) => {
+          const newWidth = Math.max(minWidth, startWidth + (ev.clientX - startX));
+          const newHeight = Math.max(minHeight, startHeight + (ev.clientY - startY));
+          const widthScale = newWidth / startWidth;
+          const heightScale = newHeight / startHeight;
+
+          column.style.width = `${newWidth}px`;
+          column.style.height = `${newHeight}px`;
+
+          colBody.style.height = '';
+          colBody.style.minHeight = '160px';
+
+          boxes.forEach(box => {
+            const card = document.querySelector(`.card[data-id="${box.id}"]`);
+            const base = baseMap[box.id];
+            if (!card || !base) return;
+            card.style.width = `${Math.max(80, Math.round(base.width * widthScale))}px`;
+            card.style.height = `${Math.max(60, Math.round(base.height * heightScale))}px`;
+            card.style.left = `${Math.round(base.x * widthScale)}px`;
+            card.style.top = `${Math.round(base.y * heightScale)}px`;
+          });
+        };
+
+        const stopResize = () => {
+          document.removeEventListener('mousemove', doResize);
+          document.removeEventListener('mouseup', stopResize);
+          column.classList.remove('resizing-col');
+
+          const finalRect = column.getBoundingClientRect();
+
+          boxes.forEach(box => {
+            const card = document.querySelector(`.card[data-id="${box.id}"]`);
+            if (!card) return;
+            box.width = Math.round(card.offsetWidth);
+            box.height = Math.round(card.offsetHeight);
+            box.x = Math.round(parseFloat(card.style.left) || 0);
+            box.y = Math.round(parseFloat(card.style.top) || 0);
+            box.size = 'custom';
+          });
+
+          this.columnSizes[colId] = {
+            width: Math.round(finalRect.width),
+            height: Math.round(finalRect.height)
+          };
+
+          this.saveBoxes();
+          this.saveColumnSizes();
+          this.isResizingColumn = false;
+          this.renderBoard();
+        };
+
+        document.addEventListener('mousemove', doResize);
+        document.addEventListener('mouseup', stopResize);
+      }
+
+      startColumnSplitterMove(e, leftIndex) {
+        return;
+      }
+
+      updateCounts() {
+        this.columnOrder.forEach(colId => {
+          const count = this.boxes.filter(b => b.column === colId).length;
+          document.getElementById(`count-${colId}`).textContent = count;
+        });
+      }
+
+      openModal(boxId = null) {
+        document.getElementById('box-id').value = boxId || '';
+        document.getElementById('modal-title').textContent = boxId ? 'Edit Box' : 'Create Box';
+
+        if (boxId) {
+          const box = this.boxes.find(b => b.id === boxId);
+          document.getElementById('box-title').value = box.title;
+          document.getElementById('box-desc').value = box.desc || '';
+          document.getElementById('box-column').value = box.column;
+          document.getElementById('box-category').value = box.category;
+          document.getElementById('box-size').value = box.size;
+        } else {
+          document.getElementById('box-form').reset();
+          document.getElementById('box-column').value = 'todo';
+          document.getElementById('box-category').value = 'feature';
+          document.getElementById('box-size').value = 'medium';
+        }
+
+        this.modal.classList.add('active');
+        setTimeout(() => document.getElementById('box-title').focus(), 50);
+      }
+
+      closeModal() {
+        this.modal.classList.remove('active');
+      }
+
+      closeModalOnBackdrop(e) {
+        if (e.target === this.modal) this.closeModal();
+      }
+
+      renameColumn() {
+        const colId = prompt('Enter the column ID to rename (todo, doing, done, blocked, planning):');
+        if (!colId) return;
+        if (!this.columnOrder.includes(colId)) {
+          alert('Column ID not found. Valid IDs: todo, doing, done, blocked, planning');
+          return;
+        }
+        const currentTitle = getColumnTitle(colId);
+        const newTitle = prompt(`Enter new title for "${currentTitle}":`, currentTitle);
+        if (newTitle === null) return;
+        const trimmed = newTitle.trim();
+        if (!trimmed) {
+          alert('Column title cannot be empty.');
+          return;
+        }
+        setColumnTitle(colId, trimmed);
+        this.renderColumns();
+        this.renderBoard();
+        this.populateSelects();
+      }
+
+      getNextPosition(columnId) {
+        const colBoxes = this.boxes.filter(b => b.column === columnId);
+        if (colBoxes.length === 0) return { x: 10, y: 10 };
+
+        let lowestY = 0;
+        let lowestBox = null;
+
+        colBoxes.forEach(box => {
+          const card = document.querySelector(`.card[data-id="${box.id}"]`);
+          const h = card ? card.offsetHeight : (box.height || 140);
+          const bottom = (box.y || 0) + h;
+          if (bottom > lowestY) {
+            lowestY = bottom;
+            lowestBox = box;
+          }
+        });
+
+        return { x: 10, y: lowestY + 16 };
+      }
+
+      saveBox(e) {
+        e.preventDefault();
+        const id = document.getElementById('box-id').value;
+        const title = document.getElementById('box-title').value.trim();
+        const desc = document.getElementById('box-desc').value.trim();
+        const column = document.getElementById('box-column').value;
+        const category = document.getElementById('box-category').value;
+        const size = document.getElementById('box-size').value;
+
+        if (!title) return;
+
+        if (id) {
+          const box = this.boxes.find(b => b.id === id);
+          const columnChanged = box.column !== column;
+          const sizeChanged = box.size !== size;
+          Object.assign(box, { title, desc, column, category, size });
+          if (sizeChanged && size !== 'custom') {
+            delete box.width;
+            delete box.height;
+          }
+          if (columnChanged) {
+            const pos = this.getNextPosition(column);
+            box.x = pos.x;
+            box.y = pos.y;
+          }
+        } else {
+          const pos = this.getNextPosition(column);
+          this.boxes.push({
+            id: 'b' + Date.now(),
+            title,
+            desc,
+            column,
+            category,
+            size,
+            x: pos.x,
+            y: pos.y
+          });
+        }
+
+        this.saveBoxes();
+        this.renderBoard();
+        this.closeModal();
+      }
+
+      deleteBox(id) {
+        if (confirm('Delete this box?')) {
+          this.boxes = this.boxes.filter(b => b.id !== id);
+          this.saveBoxes();
+          this.renderBoard();
+        }
+      }
+    }
+
+    const app = new KanbanApp();
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') app.closeModal();
+    });
+  </script>
+</body>
+</html>
